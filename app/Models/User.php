@@ -14,6 +14,8 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
 {
     use Authenticatable, Authorizable, HasFactory;
 
+    protected $casts = ['is_admin' => 'boolean'];
+
     /**
      * The attributes that are mass assignable.
      *

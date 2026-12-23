@@ -16,11 +16,18 @@ use Illuminate\Http\Response;
 */
 
 $router->group(
-    ['prefix' => '/public/v1/'],
+    ['prefix' => '/public/v1/', 'middleware' => App\Http\Middleware\CheckMaintenance::class],
     function ($router) {
         $router->get('/', function () use ($router) {
             return response()->json(['code' => Response::HTTP_OK, 'message' => 'Welcome to Nyxordinal Plutus API']);
         });
+
+        $router->get('maintenance', 'MaintenanceController@show');
+        $router->put('admin/maintenance', 'MaintenanceController@update');
+
+        $router->get('announcement', 'AnnouncementController@show');
+        $router->get('admin/announcement', 'AnnouncementController@edit');
+        $router->put('admin/announcement', 'AnnouncementController@update');
 
         $router->get('login-state', 'AuthController@getServerTimestamp');
         $router->post('upload', 'ExpenseController@uploadExpense');
@@ -69,7 +76,7 @@ $router->group(
 );
 
 $router->group(
-    ['prefix' => '/public/v2/'],
+    ['prefix' => '/public/v2/', 'middleware' => App\Http\Middleware\CheckMaintenance::class],
     function ($router) {
         $router->group(['prefix' => 'auth'], function ($router) {
             $router->post('login', 'AuthController@loginV2');

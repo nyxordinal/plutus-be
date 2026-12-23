@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Mail\PasswordReset;
 use App\Mail\RegistrationNotification;
 use App\Models\User;
+use App\MaintenanceMode;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
@@ -73,6 +74,9 @@ class AuthController extends Controller
             ]);
             if ($token) {
                 $user = User::where('email', $request->email)->first();
+                if (!$user->is_admin && MaintenanceMode::enabled()) {
+                    return MaintenanceMode::unavailable();
+                }
                 $json_user = $user->toArray();
                 Log::info("login success");
                 return $this->successLoginResponse($json_user, $token);
@@ -108,6 +112,9 @@ class AuthController extends Controller
             ]);
             if ($token) {
                 $user = User::where('email', $request->email)->first();
+                if (!$user->is_admin && MaintenanceMode::enabled()) {
+                    return MaintenanceMode::unavailable();
+                }
                 $json_user = $user->toArray();
                 Log::info("login success");
                 return $this->successLoginResponse($json_user, $token);
