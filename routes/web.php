@@ -16,6 +16,8 @@ use Illuminate\Http\Response;
 */
 
 $router->group(['prefix' => '/api/auth'], function ($router) {
+    $router->get('unlink', 'AletheiaController@unlink');
+    $router->post('unlink', 'AletheiaController@unlink');
     $router->get('start', 'AletheiaController@start');
     $router->get('callback', 'AletheiaController@callback');
     $router->get('session', 'AletheiaController@status');

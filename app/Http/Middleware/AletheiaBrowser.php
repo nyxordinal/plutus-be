@@ -14,7 +14,8 @@ class AletheiaBrowser
         }
         $request->headers->remove('Authorization');
         if (!$request->isMethod('GET') && !$request->isMethod('HEAD') && !$request->isMethod('OPTIONS') &&
-            $request->header('Origin') !== env('FRONTEND_ORIGIN')) {
+            $request->header('Origin') !== env('FRONTEND_ORIGIN') &&
+            !($request->is('api/auth/unlink') && $request->header('Origin') === env('API_ORIGIN'))) {
             return response()->json(['message' => 'Forbidden'], 403);
         }
         if ($request->is('public/*') && $request->is('public/v1/auth/*', 'public/v2/auth/*', 'public/v1/password/*')) {
