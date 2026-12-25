@@ -22,7 +22,7 @@ class AletheiaController extends Controller
             'Cache-Control' => 'no-store',
             'Content-Type' => 'text/html; charset=utf-8',
             'Content-Security-Policy' => "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-            'Referrer-Policy' => 'no-referrer',
+            'Referrer-Policy' => 'same-origin',
         ];
         if ($request->isMethod('GET')) {
             if ($request->query('subject') !== $identity['subject']) {
