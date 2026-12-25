@@ -15,6 +15,14 @@ use Illuminate\Http\Response;
 |
 */
 
+$router->group(['prefix' => '/api/auth'], function ($router) {
+    $router->get('start', 'AletheiaController@start');
+    $router->get('callback', 'AletheiaController@callback');
+    $router->get('session', 'AletheiaController@status');
+    $router->post('setup', 'AletheiaController@setup');
+    $router->post('logout', 'AletheiaController@logout');
+});
+
 $router->group(
     ['prefix' => '/public/v1/', 'middleware' => App\Http\Middleware\CheckMaintenance::class],
     function ($router) {

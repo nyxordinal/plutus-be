@@ -35,6 +35,9 @@ class Authenticate
      */
     public function handle($request, Closure $next, $guard = null)
     {
+        if (\App\Services\AletheiaSession::enabled() && !$request->attributes->has('aletheia_user')) {
+            return response()->json(['message' => 'Sign in again'], 401);
+        }
         if ($this->auth->guard($guard)->guest()) {
             return response()->json(['code' => '401', 'message' => 'You are unauthorized'], 401);
         }

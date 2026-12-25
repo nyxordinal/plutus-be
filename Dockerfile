@@ -4,9 +4,10 @@ FROM php:8.2.35-fpm-alpine
 # Install required packages and PHP extensions
 RUN apk add --no-cache \
     curl \
+    curl-dev \
     bash \
     unzip \
-    && docker-php-ext-install pdo_mysql
+    && docker-php-ext-install pdo_mysql curl
 
 # Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/local/bin/composer

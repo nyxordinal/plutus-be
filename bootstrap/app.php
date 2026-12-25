@@ -80,6 +80,7 @@ $app->configure('logging');
 $app->middleware([
     App\Http\Middleware\LogContextMiddleware::class,
     Fruitcake\Cors\HandleCors::class,
+    App\Http\Middleware\AletheiaBrowser::class,
 ]);
 
 $app->routeMiddleware([

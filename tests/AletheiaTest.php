@@ -1,0 +1,39 @@
+<?php
+
+use App\Http\Middleware\AletheiaBrowser;
+use App\Services\AletheiaClient;
+use Illuminate\Http\Request;
+
+class AletheiaTest extends TestCase
+{
+    public function testRejectsNonRsaTokens()
+    {
+        $client = new AletheiaClient('https://auth.example.org', 'client', 'secret');
+        $header = rtrim(strtr(base64_encode(json_encode(['alg' => 'HS256'])), '+/', '-_'), '=');
+        $this->assertFalse($client->verifyJWTSignature($header . '.e30.signature'));
+    }
+
+    public function testRejectsForeignOriginBeforeProcessingMutation()
+    {
+        $previous = [];
+        foreach (['ALETHEIA_ISSUER' => 'https://auth.example.org', 'FRONTEND_ORIGIN' => 'https://plutus.example.org'] as $key => $value) {
+            $previous[$key] = [getenv($key), $_ENV[$key] ?? null, $_SERVER[$key] ?? null];
+            putenv("$key=$value");
+            $_ENV[$key] = $_SERVER[$key] = $value;
+        }
+        try {
+            $request = Request::create('/public/v1/expense', 'POST');
+            $request->headers->set('Origin', 'https://other.example.org');
+            $response = (new AletheiaBrowser())->handle($request, function () {
+                $this->fail('Foreign request reached the controller');
+            });
+            $this->assertSame(403, $response->getStatusCode());
+        } finally {
+            foreach ($previous as $key => [$value, $env, $server]) {
+                $value === false ? putenv($key) : putenv("$key=$value");
+                if ($env === null) unset($_ENV[$key]); else $_ENV[$key] = $env;
+                if ($server === null) unset($_SERVER[$key]); else $_SERVER[$key] = $server;
+            }
+        }
+    }
+}

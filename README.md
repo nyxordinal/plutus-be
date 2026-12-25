@@ -122,3 +122,38 @@ docker push nyxordinal/plutus-be:<tag>
 ## License
 
 See [LICENSE](LICENSE).
+
+## Aletheia SSO
+
+The API supports Aletheia as a confidential OIDC client. The browser receives an HttpOnly session cookie. Existing users link their Plutus account by proving its password. Financial records, limits, currency and administrator flags remain in Plutus.
+
+Before enabling SSO, back up MySQL and check for duplicate emails. The unique email migration will fail if duplicates exist. Resolve duplicates deliberately without losing financial records. Apply the migrations with the normal deployment procedure.
+
+```sh
+php artisan migrate --force
+```
+
+Create a public application and confidential client in Aletheia. Replace the example API origin with the actual public origin. PUBLIC admits every verified active Aletheia account without individual grants.
+
+```powershell
+go run ./cmd/aletheia access create plutus "Plutus" PUBLIC
+go run ./cmd/aletheia access client plutus plutus-web confidential "openid,email" "https://plutus-api.example.org/api/auth/callback"
+```
+
+Configure the Plutus API through Vault.
+
+```dotenv
+ALETHEIA_ISSUER=https://auth.nyxordinal.dev
+ALETHEIA_CLIENT_ID=plutus-web
+ALETHEIA_CLIENT_SECRET=<client-secret>
+API_ORIGIN=https://plutus-api.example.org
+FRONTEND_ORIGIN=https://plutus.example.org
+```
+
+Route `/api/auth/*` and the existing `/public/*` paths to the API through Janus. The frontend and API must be same-site for the session cookie. Set `NEXT_PUBLIC_ALETHEIA_ENABLED=true` and `NEXT_PUBLIC_ALETHEIA_API_ORIGIN` to the public API origin when building the frontend. Keep `NEXT_PUBLIC_API_V1` pointing to the existing API base.
+
+PHP session files must be private and writable by the API process. Sessions are local to the container. Restarts may require a new sign-in, and multiple replicas require shared session storage with locking. Rate-limit sign-in and account linking at the gateway. Keep the internal expense client authentication separate.
+
+Verify existing and new account linking, financial data isolation, admin permissions, maintenance mode, internal expense ingestion, logout and grant revocation before rollout. Disable the SSO variables and rebuild the frontend to return to local login if rollback is needed. Keep the identity link table and financial records intact.
+
+New SSO-only profiles receive an unknown random local password. A rollback to local login requires a password reset for those profiles. Existing linked accounts retain their original password hashes.

@@ -12,7 +12,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use phpseclib\Crypt\RSA;
+use phpseclib3\Crypt\PublicKeyLoader;
+use phpseclib3\Crypt\RSA;
 use Illuminate\Support\Str;
 
 class AuthController extends Controller
@@ -25,9 +26,8 @@ class AuthController extends Controller
     public function __construct()
     {
         // create rsa encrypt and load private key
-        $this->rsa = new RSA();
         $key = str_replace('\n', "\n", env('RSA_PRIVATE_KEY'));
-        $this->rsa->loadKey($key);
+        $this->rsa = PublicKeyLoader::loadPrivateKey($key)->withHash('sha1')->withMGFHash('sha1')->withPadding(RSA::ENCRYPTION_OAEP);
 
         $this->middleware('auth:user', ['except' => ['login', 'loginV2', 'register', 'getServerTimestamp', 'sendResetPasswordEmail', 'resetPassword']]);
     }
