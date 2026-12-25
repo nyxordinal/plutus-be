@@ -6,6 +6,27 @@ use Illuminate\Http\Request;
 
 class AletheiaTest extends TestCase
 {
+    public function testVerifiesTrustedRsaKey()
+    {
+        $key = \phpseclib3\Crypt\RSA::createKey(2048);
+        $jwks = json_decode($key->getPublicKey()->toString('JWK'), true);
+        $jwk = $jwks['keys'][0];
+        $jwk['kid'] = 'test';
+        $client = new class('https://auth.example.org', 'client', 'secret') extends AletheiaClient {
+            public $jwk;
+            protected function fetchURL(string $url, string $post_body = null, array $headers = [])
+            {
+                return json_encode(['keys' => [$this->jwk]]);
+            }
+        };
+        $client->providerConfigParam(['jwks_uri' => 'https://auth.example.org/jwks']);
+        $client->jwk = $jwk;
+        $encode = fn ($v) => rtrim(strtr(base64_encode($v), '+/', '-_'), '=');
+        $data = $encode(json_encode(['alg' => 'RS256', 'kid' => 'test'])).'.'.$encode('{}');
+        $signature = $key->withHash('sha256')->withPadding(\phpseclib3\Crypt\RSA::SIGNATURE_PKCS1)->sign($data);
+        $this->assertTrue($client->verifyJWTSignature($data.'.'.$encode($signature)));
+    }
+
     public function testRejectsNonRsaTokens()
     {
         $client = new AletheiaClient('https://auth.example.org', 'client', 'secret');

@@ -7,6 +7,7 @@ use App\Services\AletheiaSession;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 
 class AletheiaController extends Controller
 {
@@ -18,26 +19,35 @@ class AletheiaController extends Controller
     public function start()
     {
         if (!$this->ready()) return response()->json(['message' => 'SSO disabled'], 404);
-        AletheiaSession::start();
-        $client = AletheiaSession::client();
-        $client->requirePkce();
-        $client->authenticate();
+        try {
+            AletheiaSession::start();
+            $client = AletheiaSession::client();
+            $client->requirePkce();
+            $client->authenticate();
+        } catch (\Throwable $e) {
+            Log::warning('Plutus SSO start failed', ['error_type' => get_class($e)]);
+            return redirect(env('FRONTEND_ORIGIN') . '/login?sso=failed');
+        }
     }
 
     public function callback(Request $request)
     {
         if (!$this->ready()) return response()->json(['message' => 'SSO disabled'], 404);
         AletheiaSession::start();
+        $stage = 'callback_parameters';
         try {
             $issuer = (string) env('ALETHEIA_ISSUER');
             if ($request->query('iss') !== $issuer || !$request->query('state') || !$request->query('code')) {
                 throw new \RuntimeException('Invalid callback');
             }
             $client = AletheiaSession::client();
+            $stage = 'browser_session';
             $state = $client->expectedState();
             if (!$state || !hash_equals($state, (string) $request->query('state'))) throw new \RuntimeException('Invalid state');
             $nonce = $client->expectedNonce();
+            $stage = 'token_exchange_and_verification';
             if (!$nonce || !$client->authenticate()) throw new \RuntimeException('Invalid session');
+            $stage = 'identity_claims';
             $claims = $client->getVerifiedClaims();
             $header = $client->getIdTokenHeader();
             if (($header->alg ?? '') !== 'RS256' || ($claims->iss ?? '') !== $issuer ||
@@ -48,7 +58,9 @@ class AletheiaController extends Controller
             }
             $tokens = $client->getTokenResponse();
             if (empty($tokens->access_token) || empty($tokens->refresh_token)) throw new \RuntimeException('Invalid tokens');
+            $stage = 'identity_link_lookup';
             $link = DB::table('identity_links')->where('issuer', $issuer)->where('subject', $claims->sub)->first();
+            $stage = 'session_creation';
             AletheiaSession::clear();
             $_SESSION['plutus_identity'] = [
                 'subject' => $claims->sub, 'email' => $claims->email,
@@ -59,6 +71,8 @@ class AletheiaController extends Controller
             $_SESSION['linked'] = (bool) $link;
             return redirect(env('FRONTEND_ORIGIN') . '/login?sso=complete');
         } catch (\Throwable $e) {
+            // Never log callback URLs, codes, tokens, credentials or exception messages.
+            Log::warning('Plutus SSO callback failed', ['stage' => $stage, 'error_type' => get_class($e)]);
             AletheiaSession::clear();
             return redirect(env('FRONTEND_ORIGIN') . '/login?sso=failed');
         }
