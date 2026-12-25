@@ -4,15 +4,16 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\DB;
 use App\Models\User;
+use Carbon\Carbon;
 
 class MobileSso
 {
     public static function challenge(): string
     {
         $nonce = bin2hex(random_bytes(32));
-        DB::table('mobile_sso_challenges')->where('expires_at', '<', now())->delete();
+        DB::table('mobile_sso_challenges')->where('expires_at', '<', Carbon::now())->delete();
         DB::table('mobile_sso_challenges')->insert([
-            'nonce_hash' => hash('sha256', $nonce), 'expires_at' => now()->addMinutes(10),
+            'nonce_hash' => hash('sha256', $nonce), 'expires_at' => Carbon::now()->addMinutes(10),
         ]);
         return $nonce;
     }
@@ -33,12 +34,12 @@ class MobileSso
         DB::transaction(function () use ($claims, $token) {
             $deleted = DB::table('mobile_sso_challenges')
                 ->where('nonce_hash', hash('sha256', $claims->nonce))
-                ->where('expires_at', '>', now())->delete();
+                ->where('expires_at', '>', Carbon::now())->delete();
             if ($deleted !== 1) throw new \RuntimeException('Invalid challenge');
-            DB::table('mobile_sso_sessions')->where('expires_at', '<', now())->delete();
+            DB::table('mobile_sso_sessions')->where('expires_at', '<', Carbon::now())->delete();
             DB::table('mobile_sso_sessions')->insert([
                 'token_hash' => hash('sha256', $token), 'issuer' => env('ALETHEIA_ISSUER'),
-                'subject' => $claims->sub, 'email' => $claims->email, 'expires_at' => now()->addDay(),
+                'subject' => $claims->sub, 'email' => $claims->email, 'expires_at' => Carbon::now()->addDay(),
             ]);
         });
         return $token;
@@ -50,7 +51,7 @@ class MobileSso
         $access = (string) $request->header('X-Aletheia-Access-Token');
         if (!preg_match('/^Mobile ([a-f0-9]{64})$/D', $authorization, $match) || $access === '') return null;
         $session = DB::table('mobile_sso_sessions')->where('token_hash', hash('sha256', $match[1]))
-            ->where('issuer', env('ALETHEIA_ISSUER'))->where('expires_at', '>', now())->first();
+            ->where('issuer', env('ALETHEIA_ISSUER'))->where('expires_at', '>', Carbon::now())->first();
         if (!$session) return null;
         try {
             $client = AletheiaSession::client();

@@ -6,6 +6,21 @@ use Illuminate\Http\Request;
 
 class AletheiaTest extends TestCase
 {
+    public function testMobileChallengeIsStoredAsADigest()
+    {
+        config()->set('database.default', 'sqlite');
+        config()->set('database.connections.sqlite.database', ':memory:');
+        $this->app['db']->purge('sqlite');
+        \Illuminate\Support\Facades\Schema::create('mobile_sso_challenges', function ($table) {
+            $table->string('nonce_hash', 64)->primary();
+            $table->timestamp('expires_at');
+        });
+        $nonce = \App\Services\MobileSso::challenge();
+        $this->assertSame(64, strlen($nonce));
+        $this->assertNotNull(\Illuminate\Support\Facades\DB::table('mobile_sso_challenges')
+            ->where('nonce_hash', hash('sha256', $nonce))->first());
+    }
+
     public function testMobileAccessTokenMustBelongToAndroidClient()
     {
         $key = \phpseclib3\Crypt\RSA::createKey(2048);
