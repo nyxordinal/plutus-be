@@ -51,7 +51,9 @@ class AletheiaController extends Controller
         }
         AletheiaSession::clear();
         if ($removed !== 1) return response('Link not found.', 404, $headers);
-        return redirect(env('FRONTEND_ORIGIN') . '/login?sso=unlinked');
+        $login = htmlspecialchars(rtrim(env('FRONTEND_ORIGIN'), '/') . '/login?sso=unlinked', ENT_QUOTES, 'UTF-8');
+        $headers['Content-Security-Policy'] = "default-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+        return response("<!doctype html><html lang='en'><meta charset='utf-8'><title>Account disconnected</title><h1>Account disconnected</h1><p>Your financial data has been preserved.</p><p><a href='{$login}'>Return to sign in</a></p></html>", 200, $headers);
     }
 
     private function ready()
