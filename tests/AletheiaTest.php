@@ -6,6 +6,31 @@ use Illuminate\Http\Request;
 
 class AletheiaTest extends TestCase
 {
+    public function testMobileAccessTokenMustBelongToAndroidClient()
+    {
+        $key = \phpseclib3\Crypt\RSA::createKey(2048);
+        $jwks = json_decode($key->getPublicKey()->toString('JWK'), true);
+        $client = new class('https://auth.example.org', 'web', 'secret') extends AletheiaClient {
+            public $jwks;
+            protected function fetchURL(string $url, string $post_body = null, array $headers = [])
+            {
+                return json_encode($this->jwks);
+            }
+        };
+        $client->providerConfigParam(['jwks_uri' => 'https://auth.example.org/jwks']);
+        $client->jwks = $jwks;
+        $encode = fn ($v) => rtrim(strtr(base64_encode($v), '+/', '-_'), '=');
+        $data = $encode(json_encode(['alg' => 'RS256', 'typ' => 'at+jwt'])).'.'.$encode(json_encode([
+            'iss' => 'https://auth.example.org', 'aud' => 'https://auth.example.org/userinfo',
+            'client_id' => 'plutus-android', 'sub' => 'test', 'exp' => time() + 300,
+        ]));
+        $signature = $key->withHash('sha256')->withPadding(\phpseclib3\Crypt\RSA::SIGNATURE_PKCS1)->sign($data);
+        $token = $data.'.'.$encode($signature);
+        $this->assertSame('test', $client->verifiedMobileAccess($token, 'plutus-android')->sub);
+        $this->expectException(\RuntimeException::class);
+        $client->verifiedMobileAccess($token, 'other-client');
+    }
+
     public function testVerifiesTrustedRsaKey()
     {
         $key = \phpseclib3\Crypt\RSA::createKey(2048);

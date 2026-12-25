@@ -15,6 +15,14 @@ use Illuminate\Http\Response;
 |
 */
 
+$router->group(['prefix' => '/api/mobile'], function ($router) {
+    $router->post('challenge', 'MobileSsoController@challenge');
+    $router->post('exchange', 'MobileSsoController@exchange');
+    $router->get('session', 'MobileSsoController@session');
+    $router->post('setup', 'MobileSsoController@setup');
+    $router->post('logout', 'MobileSsoController@logout');
+});
+
 $router->group(['prefix' => '/api/auth'], function ($router) {
     $router->get('unlink', 'AletheiaController@unlink');
     $router->post('unlink', 'AletheiaController@unlink');

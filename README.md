@@ -157,3 +157,11 @@ PHP session files must be private and writable by the API process. Sessions are 
 Verify existing and new account linking, financial data isolation, admin permissions, maintenance mode, internal expense ingestion, logout and grant revocation before rollout. Disable the SSO variables and rebuild the frontend to return to local login if rollback is needed. Keep the identity link table and financial records intact.
 
 New SSO-only profiles receive an unknown random local password. A rollback to local login requires a password reset for those profiles. Existing linked accounts retain their original password hashes.
+
+### Android sessions
+
+Set `ALETHEIA_MOBILE_CLIENT_ID=plutus-android` to enable the separate mobile endpoints. Apply the mobile session migration and register the public client with its exact HTTPS App Link redirect URI. See the [Plutus App setup](../plutusapp/README.md) for Android signing and App Links configuration.
+
+Route `/api/mobile/*` to the Plutus API through Janus. The frontend provides a safe fallback page for the Android callback when App Links are unavailable.
+
+The app exchanges a nonce-bound ID token and access token for an opaque Plutus session. Protected requests send the session in `Authorization: Mobile …` and the current Aletheia access token in `X-Aletheia-Access-Token`. The API validates the client ID, subject, expiry and current UserInfo eligibility. Configure gateway rate limits on the mobile endpoints and redact both headers from logs.
