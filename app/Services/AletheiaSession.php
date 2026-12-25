@@ -54,7 +54,8 @@ class AletheiaSession
         $client->setIssuer($issuer);
         $client->setIssuerValidator(fn ($value) => $value === $issuer);
         $client->setRedirectURL($api . '/api/auth/callback');
-        $client->addScope(['openid', 'email']);
+        // Jumbojett adds "openid" automatically. Aletheia rejects duplicate scopes.
+        $client->addScope(['email']);
         $client->setCodeChallengeMethod('S256');
         return $client;
     }

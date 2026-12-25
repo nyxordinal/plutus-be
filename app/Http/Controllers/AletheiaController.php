@@ -37,6 +37,12 @@ class AletheiaController extends Controller
         $stage = 'callback_parameters';
         try {
             $issuer = (string) env('ALETHEIA_ISSUER');
+            if ($request->query('error')) {
+                $error = $request->query('error');
+                $allowed = ['invalid_scope', 'invalid_request', 'access_denied', 'login_required', 'unsupported_response_type'];
+                $stage = 'authorization_error_' . (in_array($error, $allowed, true) ? $error : 'other');
+                throw new \RuntimeException('Authorization rejected');
+            }
             if ($request->query('iss') !== $issuer || !$request->query('state') || !$request->query('code')) {
                 throw new \RuntimeException('Invalid callback');
             }
